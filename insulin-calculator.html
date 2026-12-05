@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Carb &amp; Insulin Calculator — Type 1 Diabetes</title>
+<style>
+  :root{
+    --bg:#eef4fa;
+    --card:#ffffff;
+    --ink:#152536;
+    --muted:#5b6b7c;
+    --line:#d7e0ea;
+    --accent:#0f766e;
+    --accent-dark:#0b5c55;
+    --accent-soft:#e6f5f3;
+    --blue:#1d6fe0;
+    --warn-bg:#fff8e6;
+    --warn-line:#f0d48a;
+    --warn-ink:#7a5b12;
+    --danger:#b42318;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:linear-gradient(160deg,#eaf2fb 0%,#eefaf7 100%);
+    color:var(--ink);
+    line-height:1.45;
+    min-height:100vh;
+    padding:20px 16px 40px;
+  }
+  .wrap{max-width:1020px;margin:0 auto}
+
+  header .kicker{
+    display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--accent-dark);background:var(--accent-soft);
+    padding:5px 10px;border-radius:999px;margin-bottom:10px;
+  }
+  header h1{margin:0 0 6px;font-size:clamp(24px,4vw,34px);letter-spacing:-.02em}
+  header p.sub{margin:0;color:var(--muted);font-size:15px;max-width:64ch}
+
+  .disclaimer{
+    background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);
+    border-radius:12px;padding:12px 14px;margin:16px 0 20px;font-size:13.5px;
+  }
+  .disclaimer b{color:#5d450e}
+  .disclaimer ul{margin:6px 0 0 18px;padding:0}
+  .disclaimer li{margin:2px 0}
+
+  .layout{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;align-items:start}
+  @media (max-width:860px){ .layout{grid-template-columns:1fr} }
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 8px 24px rgba(21,37,54,.06);padding:18px 18px 20px;margin-bottom:18px;
+  }
+  .card h2{
+    margin:0 0 14px;font-size:15px;display:flex;align-items:center;gap:9px;
+    letter-spacing:-.01em;
+  }
+  .step{
+    display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+    border-radius:8px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;flex:none;
+  }
+
+  label.field{display:block;font-size:13px;font-weight:650;color:#33475c;margin:0 0 6px}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+  .hint.inline{display:inline}
+
+  input[type="text"],input[type="number"],select{
+    width:100%;font:inherit;font-size:16px;color:var(--ink);background:#fbfdff;
+    border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,118,110,.15)}
+  input[readonly]{background:#f2f5f8;color:#44586c}
+  select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235b6b7c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+
+  .row{display:grid;gap:12px}
+  .row.two{grid-template-columns:1fr 1fr}
+  .row.three{grid-template-columns:1fr 1fr 1fr}
+  @media (max-width:520px){ .row.two,.row.three{grid-template-columns:1fr} }
+  .row + .row, .row + .field-group, .field-group + .row{margin-top:14px}
+  .field-group{margin-top:14px}
+
+  .unit-note{
+    display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;
+  }
+  .chip{
+    background:var(--accent-soft);color:var(--accent-dark);border:1px solid #c9e7e2;
+    border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:650;
+  }
+  .chip.plain{background:#f1f5f9;color:#44586c;border-color:var(--line)}
+
+  .custom-hint{
+    display:none;margin-top:8px;padding:9px 11px;border-radius:9px;font-size:13px;
+    background:#fdf2f2;border:1px solid #f3c6c2;color:#8f2d24;
+  }
+  .custom-hint.show{display:block}
+
+  /* food search dropdown */
+  .search-wrap{position:relative}
+  .suggest{
+    position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;
+    background:#fff;border:1.5px solid var(--line);border-radius:12px;
+    box-shadow:0 14px 30px rgba(21,37,54,.16);
+    max-height:290px;overflow-y:auto;overscroll-behavior:contain;
+  }
+  .suggest[hidden]{display:none}
+  .suggest .item{
+    display:flex;justify-content:space-between;gap:12px;align-items:baseline;
+    padding:9px 12px;font-size:14.5px;cursor:pointer;color:var(--ink);
+  }
+  .suggest .item:hover,.suggest .item.active{background:var(--accent-soft);color:var(--accent-dark)}
+  .suggest .item b{font-weight:750}
+  .suggest .item .g{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .suggest .item.active .g{color:var(--accent-dark)}
+  .suggest .foot{
+    position:sticky;bottom:0;padding:7px 12px;font-size:12px;color:var(--muted);
+    background:#f7fafc;border-top:1px solid #eef2f6;
+  }
+
+  details.corr{
+    margin-top:16px;border:1.5px dashed var(--line);border-radius:12px;padding:12px 14px;background:#fbfdff;
+  }
+  details.corr[open]{border-style:solid;background:#fff}
+  details.corr summary{
+    cursor:pointer;font-size:13.5px;font-weight:700;color:#33475c;list-style:none;
+    display:flex;align-items:center;gap:8px;
+  }
+  details.corr summary::-webkit-details-marker{display:none}
+  details.corr summary::before{
+    content:"";width:8px;height:8px;border-right:2px solid #7a8a9b;border-bottom:2px solid #7a8a9b;
+    transform:rotate(-45deg);transition:transform .15s;flex:none;margin-left:2px;
+  }
+  details.corr[open] summary::before{transform:rotate(45deg)}
+  .corr-body{margin-top:12px}
+  .corr-body.off{opacity:.55;pointer-events:none}
+  .check{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:650;color:#33475c;margin-bottom:12px;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--accent);margin:0;cursor:pointer}
+
+  .btn-row{display:flex;gap:10px;margin-top:16px}
+  button{
+    font:inherit;font-size:14px;font-weight:700;border-radius:10px;padding:10px 16px;cursor:pointer;
+    border:1.5px solid var(--line);background:#f4f7fa;color:#33475c;transition:filter .15s, background .15s;
+  }
+  button:hover{filter:brightness(.97);background:#eef2f7}
+  button.ghost{background:transparent}
+
+  /* Result */
+  .result-card{position:sticky;top:16px}
+  .result-status{font-size:13.5px;color:var(--muted);margin:0 0 6px;min-height:20px}
+  .dose-wrap{text-align:center;padding:10px 0 4px}
+  .dose-big{
+    font-size:clamp(52px,9vw,72px);font-weight:800;letter-spacing:-.03em;color:var(--accent);
+    line-height:1;display:flex;align-items:baseline;justify-content:center;gap:10px;
+  }
+  .dose-big .unit{font-size:22px;font-weight:700;color:#3d5266}
+  .dose-big.empty{color:#9aabbb}
+  .dose-label{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#5b6b7c;margin-top:8px}
+
+  .breakdown{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}
+  .brow{
+    display:flex;justify-content:space-between;gap:12px;align-items:baseline;
+    padding:9px 0;border-bottom:1px solid #eef2f6;font-size:14px;
+  }
+  .brow:last-child{border-bottom:none}
+  .brow span{color:var(--muted)}
+  .brow b{font-variant-numeric:tabular-nums;text-align:right;color:var(--ink)}
+  .brow.total{background:var(--accent-soft);margin:6px -10px 0;padding:11px 10px;border-radius:10px;border-bottom:none}
+  .brow.total span{color:var(--accent-dark);font-weight:700}
+  .brow.total b{color:var(--accent-dark);font-size:17px}
+  .brow.corr-row b{color:var(--blue)}
+
+  .formula{
+    margin-top:12px;background:#f4f8fc;border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;font-size:13px;color:#3d5266;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    word-break:break-word;
+  }
+  .below-note{
+    display:none;margin-top:10px;background:var(--warn-bg);border:1px solid var(--warn-line);
+    color:var(--warn-ink);border-radius:9px;padding:9px 11px;font-size:12.5px;
+  }
+  .below-note.show{display:block}
+  .check-note{
+    margin-top:14px;font-size:12.5px;color:var(--muted);text-align:center;
+  }
+  .check-note b{color:#33475c}
+
+  footer{
+    margin-top:6px;font-size:12.5px;color:var(--muted);text-align:center;line-height:1.6;
+  }
+  footer b{color:#33475c}
+
+  @media print{
+    body{background:#fff;padding:0}
+    .btn-row,.disclaimer ul{display:none}
+    .card{box-shadow:none;break-inside:avoid}
+    .result-card{position:static}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="kicker">Type 1 diabetes · Meal bolus helper</span>
+    <h1>Carb &amp; Insulin Calculator</h1>
+    <p class="sub">Enter the food, the quantity, and that person's carb-to-insulin ratio (insulin-to-carb ratio) to estimate how much mealtime insulin is needed. Search 3,000+ UK foods. Works fully offline — just save this file.</p>
+  </header>
+
+  <div class="disclaimer" role="note">
+    <b>Important — read first:</b> This tool is for reference and support only. It is <b>not medical advice</b>.
+    <ul>
+      <li>Food carbohydrate data comes from the official UK CoFID dataset (per 100 g) — weigh portions, and check packs for branded or homemade dishes.</li>
+      <li>Your insulin-to-carb ratio, correction factor and target blood glucose must be set by your diabetes team.</li>
+      <li>Insulin can cause dangerous hypos. Never change a dose or inject based on this calculator alone — double-check every dose.</li>
+      <li>If blood ketones are present or you're unwell, follow your team's sick-day rules — this calculator does not cover that.</li>
+    </ul>
+  </div>
+
+  <main class="layout">
+
+    <!-- ============ INPUTS ============ -->
+    <div class="col-inputs">
+
+      <section class="card">
+        <h2><span class="step">1</span> Food &amp; quantity</h2>
+
+        <label class="field" for="food">Food name</label>
+        <div class="search-wrap">
+          <input type="text" id="food" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="suggest"
+                 placeholder="Search 3,000+ foods — e.g. banana, Weetabix, pizza…">
+          <div class="suggest" id="suggest" role="listbox" hidden></div>
+        </div>
+        <div class="custom-hint" id="customHint"></div>
+        <p class="hint">Search <b id="foodCount">3,000+</b> UK foods from the official CoFID dataset — or type any name and enter the carbs manually.</p>
+
+        <div class="row two" style="margin-top:14px">
+          <div>
+            <label class="field" for="unit">Unit</label>
+            <select id="unit" disabled><option>—</option></select>
+          </div>
+          <div>
+            <label class="field" for="qty">Quantity</label>
+            <input type="number" id="qty" inputmode="decimal" min="0" step="any" value="1" disabled>
+          </div>
+        </div>
+
+        <div class="unit-note">
+          <span class="chip" id="perUnitChip">Pick a food first</span>
+          <span class="chip plain" id="totalChip">Total carbs: —</span>
+        </div>
+
+        <div class="field-group">
+          <label class="field" for="carbs">Total carbohydrate (g)</label>
+          <input type="number" id="carbs" inputmode="decimal" min="0" step="any" placeholder="0">
+          <p class="hint">Filled in automatically from the food × quantity — type over it to override (e.g. for recipes or packets).</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">2</span> The person's insulin settings</h2>
+
+        <label class="field" for="icr">Insulin-to-carb ratio — 1 unit of insulin covers…</label>
+        <div class="row two">
+          <input type="number" id="icr" inputmode="decimal" min="0" step="any" placeholder="e.g. 10">
+          <select id="rounding" aria-label="Dose rounding">
+            <option value="0.1">Round dose to 0.1 units (pump / syringe)</option>
+            <option value="0.5" selected>Round dose to 0.5 units (pen)</option>
+            <option value="1">Round dose to 1 unit</option>
+          </select>
+        </div>
+        <p class="hint"><b>…how many grams of carbohydrate 1 unit covers.</b> E.g. a 1:10 ratio → enter <b>10</b>. The diabetes team sets this.</p>
+
+        <details class="corr" id="corrDetails">
+          <summary>Optional: correction dose for high blood glucose</summary>
+          <div class="corr-body off" id="corrBody">
+            <label class="check">
+              <input type="checkbox" id="corrOn">
+              Include a correction dose in the total
+            </label>
+            <div class="row three">
+              <div>
+                <label class="field" for="bg">Blood glucose now</label>
+                <input type="number" id="bg" inputmode="decimal" min="0" step="any" placeholder="e.g. 14">
+              </div>
+              <div>
+                <label class="field" for="target">Target BG</label>
+                <input type="number" id="target" inputmode="decimal" min="0" step="any" placeholder="e.g. 5.5">
+              </div>
+              <div>
+                <label class="field" for="isf">Sensitivity factor</label>
+                <input type="number" id="isf" inputmode="decimal" min="0" step="any" placeholder="e.g. 4">
+              </div>
+            </div>
+            <p class="hint">All in <b>mmol/L</b>. Sensitivity factor = how many mmol/L one unit lowers the BG (set by your team). The correction is applied only when BG is above target — this tool never reduces the meal dose.</p>
+          </div>
+        </details>
+
+        <div class="btn-row">
+          <button type="button" class="ghost" id="resetBtn">Reset all</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ RESULT ============ -->
+    <div class="col-result">
+      <section class="card result-card">
+        <h2><span class="step">3</span> Insulin needed</h2>
+        <p class="result-status" id="statusMsg">Choose a food and quantity to begin.</p>
+
+        <div class="dose-wrap">
+          <div class="dose-big empty" id="doseBig"><span id="doseValue">—</span><span class="unit" id="doseUnit">units</span></div>
+          <div class="dose-label">Total insulin</div>
+        </div>
+
+        <div class="breakdown">
+          <div class="brow"><span>Carbohydrate</span><b id="bCarbs">—</b></div>
+          <div class="brow"><span>Ratio (1 unit : …)</span><b id="bIcr">—</b></div>
+          <div class="brow"><span>Meal dose</span><b id="bMeal">—</b></div>
+          <div class="brow corr-row" id="rowCorr" style="display:none"><span id="bCorrLabel">Correction</span><b id="bCorr">—</b></div>
+          <div class="brow total"><span>Total dose</span><b id="bTotal">—</b></div>
+        </div>
+
+        <div class="formula" id="formula">—</div>
+        <div class="below-note" id="belowNote">
+          Blood glucose is <b>below target</b> — no correction is applied, and this calculator will not subtract from the meal dose. Ask your diabetes team what to do when starting below target.
+        </div>
+
+        <p class="check-note"><b>Double-check the food, the grams and the ratio before injecting.</b><br>When in doubt, ring your diabetes team or clinic.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    UK units (mmol/L) · Local settings are remembered on this device only · Estimates only — verify carbs on packaging<br>
+    Food data: McCance &amp; Widdowson's Composition of Foods Integrated Dataset (CoFID) 2021, Public Health England / Quadram Institute — © Open Government Licence v3.0<br>
+    <b>In an emergency or if you feel very unwell, follow your sick-day plan and contact your diabetes team / NHS 111 / 999 as advised.</b>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     Curated everyday foods with convenient units (slices, pieces…).
+     Values are CARBOHYDRATE IN GRAMS per the unit key.
+     Keys "g" and "ml" are grams / millilitres (i.e. per 1 g / 1 ml).
+     Thousands more foods are added from the CoFID database below.
+     ============================================================ */
+  var FOODS = {
+    /* --- Cereals & breakfast --- */
+    "Weetabix":                       {"biscuit": 12, "g": 0.66},
+    "Porridge (made with water)":     {"bowl (250 g)": 30, "g": 0.12},
+    "Porridge (made with milk)":      {"bowl (250 g)": 35, "g": 0.14},
+    "Cornflakes":                     {"serving (30 g)": 25, "g": 0.84},
+    "Rice Krispies":                  {"serving (30 g)": 25, "g": 0.84},
+    "Cheerios":                       {"serving (30 g)": 22, "g": 0.74},
+    "Shreddies":                      {"serving (40 g)": 30, "g": 0.75},
+    "Muesli (unsweetened)":           {"serving (50 g)": 30, "g": 0.60},
+    "Granola (sweetened)":            {"serving (45 g)": 30, "g": 0.67},
+    "Toast (white, medium slice)":    {"slice": 15, "g": 0.45},
+    "Toast (wholemeal, medium slice)":{"slice": 14, "g": 0.41},
+
+    /* --- Bread & bakery --- */
+    "White bread (medium slice)":     {"slice": 15, "g": 0.45},
+    "Wholemeal bread (medium slice)": {"slice": 14, "g": 0.41},
+    "Sourdough bread (slice)":        {"slice": 18, "g": 0.50},
+    "Bagel (plain, medium)":          {"piece": 48},
+    "White pitta bread":              {"piece": 30},
+    "Wholemeal pitta bread":          {"piece": 28},
+    "Tortilla wrap (medium)":         {"piece": 26},
+    "Crumpet":                        {"piece": 13},
+    "English muffin":                 {"piece": 25},
+    "Scone (plain)":                  {"piece": 25},
+    "Croissant":                      {"piece": 26},
+    "Naan bread (plain, whole)":      {"piece": 60},
+    "Toasted teacake":                {"piece": 20},
+    "Oatcake":                        {"piece": 6},
+    "Ryvita / rye cracker":           {"piece": 9},
+    "Cream cracker":                  {"piece": 7},
+
+    /* --- Rice, pasta, grains --- */
+    "White rice (cooked)":            {"cup (cooked)": 52, "g": 0.28},
+    "Brown rice (cooked)":            {"cup (cooked)": 45, "g": 0.23},
+    "Pasta (cooked)":                 {"cup (cooked)": 35, "g": 0.25},
+    "Couscous (cooked)":              {"cup (cooked)": 36, "g": 0.23},
+    "Quinoa (cooked)":                {"cup (cooked)": 39, "g": 0.21},
+    "Noodles (egg, cooked)":          {"g": 0.25, "cup (cooked)": 35},
+    "Egg fried rice":                 {"serving (250 g)": 60, "g": 0.25},
+
+    /* --- Potato --- */
+    "Potato (boiled)":                {"medium": 27, "small": 18, "large": 37, "g": 0.18},
+    "Jacket potato":                  {"medium": 30, "g": 0.18},
+    "Mashed potato":                  {"serving (200 g)": 30, "g": 0.15},
+    "Roast potatoes":                 {"serving (150 g)": 37, "g": 0.25},
+    "Chips (oven chips)":             {"serving (150 g)": 35, "g": 0.23},
+    "Chips (fried, takeaway)":        {"serving (120 g)": 30, "g": 0.25},
+    "Sweet potato (boiled)":          {"medium": 26, "g": 0.20},
+
+    /* --- Fruit --- */
+    "Banana":                         {"medium": 26, "small": 18, "large": 31, "g": 0.23},
+    "Apple":                          {"medium": 24, "small": 16, "large": 30, "g": 0.14},
+    "Orange":                         {"piece (medium)": 15, "g": 0.11},
+    "Mandarin / clementine":          {"piece": 11, "g": 0.11},
+    "Pear":                           {"medium": 24, "g": 0.14},
+    "Grapes":                         {"handful (80 g)": 13, "g": 0.16},
+    "Strawberries":                   {"serving (150 g)": 12, "g": 0.08},
+    "Blueberries":                    {"serving (100 g)": 14, "g": 0.14},
+    "Raspberries":                    {"serving (100 g)": 12, "g": 0.12},
+    "Mango":                          {"piece (100 g)": 15, "g": 0.15},
+    "Pineapple":                      {"serving (120 g)": 16, "g": 0.13},
+    "Kiwi fruit":                     {"piece": 11, "g": 0.12},
+    "Dried apricots":                 {"piece": 3, "g": 0.64},
+    "Raisins":                        {"small box (25 g)": 16, "g": 0.64},
+    "Date":                           {"piece": 7, "g": 0.68},
+    "Fruit juice (e.g. orange)":      {"glass (250 ml)": 28, "ml": 0.11},
+    "Smoothie (bottle)":              {"bottle (250 ml)": 30, "ml": 0.12},
+
+    /* --- Vegetables --- */
+    "Sweetcorn (tinned)":             {"g": 0.19, "serving (100 g)": 19},
+    "Garden peas":                    {"g": 0.14, "serving (100 g)": 14},
+    "Carrots (boiled)":               {"g": 0.10},
+    "Broccoli":                       {"g": 0.07},
+    "Cauliflower":                    {"g": 0.05},
+    "Green beans":                    {"g": 0.07},
+    "Tomatoes":                       {"g": 0.04},
+    "Mushrooms":                      {"g": 0.03},
+    "Onion":                          {"g": 0.09},
+
+    /* --- Protein (plain) --- */
+    "Chicken breast (plain)":         {"g": 0},
+    "Beef / steak (plain)":           {"g": 0},
+    "Mince (plain, cooked)":          {"g": 0},
+    "Pork chop (plain)":              {"g": 0},
+    "Bacon (grilled)":                {"g": 0},
+    "Sausage (pork)":                 {"g": 0.12},
+    "Salmon fillet":                  {"g": 0},
+    "Tuna (tinned in water)":         {"g": 0},
+    "Egg (boiled or fried)":          {"piece": 0.6},
+    "Tofu (firm)":                    {"g": 0.02},
+
+    /* --- Beans & pulses --- */
+    "Baked beans":                    {"serving (150 g)": 24, "g": 0.16},
+    "Lentils (cooked)":               {"g": 0.18},
+    "Chickpeas (cooked)":             {"g": 0.17},
+    "Kidney beans (cooked)":          {"g": 0.16},
+    "Butter beans (cooked)":          {"g": 0.16},
+
+    /* --- Dairy --- */
+    "Semi-skimmed milk":              {"glass (200 ml)": 10, "ml": 0.05},
+    "Whole milk":                     {"glass (200 ml)": 10, "ml": 0.05},
+    "Natural yogurt":                 {"pot (125 g)": 6, "g": 0.045},
+    "Greek yogurt (plain)":           {"pot (170 g)": 7, "g": 0.04},
+    "Fromage frais":                  {"pot (100 g)": 5, "g": 0.05},
+    "Cheddar cheese":                 {"g": 0.01},
+    "Ice cream":                      {"scoop (50 g)": 12, "g": 0.24},
+    "Custard (ready-made)":           {"pot (200 g)": 32, "g": 0.16},
+    "Chocolate mousse (pot)":         {"pot (55 g)": 15},
+
+    /* --- Takeaway & meals --- */
+    "Pizza, cheese (slice)":          {"slice": 30},
+    "Burger (cheeseburger)":          {"piece": 26},
+    "Chicken nuggets (6 pieces)":     {"serving (6 pieces)": 15},
+    "Fish and chips (small portion)": {"serving": 70},
+    "Chip shop chips (regular)":      {"serving (220 g)": 55},
+    "Spaghetti Bolognese (home)":     {"serving (350 g)": 45, "g": 0.13},
+    "Lasagne":                        {"serving (350 g)": 40, "g": 0.11},
+    "Cottage / shepherd's pie":       {"serving (350 g)": 28, "g": 0.08},
+    "Chicken tikka masala with rice": {"serving": 60},
+    "Sweet and sour chicken with rice":{"serving": 65},
+    "Chow mein (with noodles)":       {"serving": 45},
+    "Stir fry with noodles":          {"serving": 45},
+    "Prawn crackers":                 {"bag (35 g)": 25},
+
+    /* --- Snacks & treats --- */
+    "Digestive biscuit":              {"biscuit": 8},
+    "Rich tea biscuit":               {"biscuit": 7},
+    "Hobnob":                         {"biscuit": 9},
+    "Chocolate digestive":            {"biscuit": 9},
+    "Bourbon biscuit":                {"biscuit": 6},
+    "Jaffa Cake":                     {"piece": 9},
+    "Chocolate bar (standard 45 g)":  {"bar": 25},
+    "Cookie (chocolate chip, medium)":{"piece": 18},
+    "Cake (slice of Victoria sponge)":{"slice": 35},
+    "Muffin (blueberry, large)":      {"piece": 50},
+    "Doughnut (glazed)":              {"piece": 24},
+    "Pancake (plain, 15 cm)":         {"piece": 15},
+    "Waffle":                         {"piece": 15},
+    "Crisps (standard 25 g bag)":     {"bag (25 g)": 13},
+    "Popcorn (salted)":               {"bag (30 g)": 22},
+
+    /* --- Drinks --- */
+    "Cola (regular)":                 {"can (330 ml)": 35, "bottle (500 ml)": 53, "ml": 0.106},
+    "Diet / sugar-free soft drink":   {"can (330 ml)": 0, "ml": 0},
+    "Lemonade (regular)":             {"glass (250 ml)": 25, "ml": 0.10},
+    "Lager (pint)":                   {"glass (568 ml)": 17, "ml": 0.03},
+    "Cider (pint)":                   {"glass (568 ml)": 28, "ml": 0.05},
+    "Wine (dry, glass)":              {"glass (175 ml)": 3},
+
+    /* --- Condiments & extras --- */
+    "Sugar (white)":                  {"tsp": 4, "tbsp": 12},
+    "Honey":                          {"tbsp": 17},
+    "Jam / marmalade":                {"tbsp": 12},
+    "Ketchup":                        {"tbsp": 4},
+    "Peanut butter":                  {"tbsp": 5},
+    "Nutella / chocolate spread":     {"tbsp": 12}
+  };
+
+  /* ---------- helpers ---------- */
+  var $ = function(id){ return document.getElementById(id); };
+  var STORE_KEY = "t1d-carb-insulin-calc-v1";
+
+  function roundTo(v, step){ return Math.round(v / step) * step; }
+  function fmtNum(v, dp){
+    if(!isFinite(v)) return "—";
+    var s = v.toFixed(dp);
+    if(s.indexOf(".") > -1) s = s.replace(/0+$/, "").replace(/\.$/, "");
+    return s;
+  }
+  function trim2(v){ return fmtNum(Math.round(v * 100) / 100, 2); }
+  function parseNum(el){
+    var v = parseFloat(el.value);
+    return (el.value === "" || isNaN(v)) ? NaN : v;
+  }
+
+  /* ---------- elements ---------- */
+  var food = $("food"), suggest = $("suggest"), foodCount = $("foodCount"), unit = $("unit"), qty = $("qty"),
+      carbs = $("carbs"), icr = $("icr"), rounding = $("rounding"),
+      corrDetails = $("corrDetails"), corrBody = $("corrBody"), corrOn = $("corrOn"),
+      bg = $("bg"), target = $("target"), isf = $("isf"),
+      customHint = $("customHint"), perUnitChip = $("perUnitChip"), totalChip = $("totalChip"),
+      statusMsg = $("statusMsg"), doseBig = $("doseBig"), doseValue = $("doseValue"),
+      bCarbs = $("bCarbs"), bIcr = $("bIcr"), bMeal = $("bMeal"),
+      rowCorr = $("rowCorr"), bCorrLabel = $("bCorrLabel"), bCorr = $("bCorr"),
+      bTotal = $("bTotal"), formula = $("formula"), belowNote = $("belowNote");
+
+  /* ---------- large database (CoFID): name -> carbohydrate g per 100 g ---------- */
+  var FOODS_DB = {
+/*__FOODS_DB__*/
+  };
+
+  /* ---------- indices over curated + database foods ---------- */
+  var LC = {};       // lowercase name -> canonical display name
+  var NAMES = [];    // all display names, sorted alphabetically
+  var lastUnits = null; // unit map of the currently recognised food
+  var foodState = "empty"; // empty | match | multi | none
+
+  function has(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
+
+  (function buildIndex(){
+    var n;
+    for(n in FOODS){ if(has(FOODS, n)) LC[n.toLowerCase()] = n; }
+    for(n in FOODS_DB){ if(has(FOODS_DB, n) && !has(LC, n.toLowerCase())) LC[n.toLowerCase()] = n; }
+    for(n in LC){ if(has(LC, n)) NAMES.push(LC[n]); }
+    NAMES.sort(function(a, b){
+      var al = a.toLowerCase(), bl = b.toLowerCase();
+      return al < bl ? -1 : al > bl ? 1 : 0;
+    });
+    if(foodCount) foodCount.textContent = NAMES.length.toLocaleString("en-GB");
+  })();
+
+  function unitsOf(name){
+    if(has(FOODS, name)) return FOODS[name];
+    var per100 = FOODS_DB[name];
+    if(per100 != null){ var u = {}; u.g = per100 / 100; return u; }
+    return null;
+  }
+
+  // Resolve typed text: exact (case-insensitive) or a unique partial match
+  function resolveFood(typed){
+    var q = typed.toLowerCase().trim();
+    if(!q) return { status: "empty" };
+    if(has(LC, q)) return { status: "match", name: LC[q] };
+    if(q.length >= 3){
+      var count = 0, found = null;
+      for(var i = 0; i < NAMES.length; i++){
+        if(NAMES[i].toLowerCase().indexOf(q) !== -1){
+          count++; found = NAMES[i];
+          if(count > 1) break;
+        }
+      }
+      if(count === 1) return { status: "match", name: found };
+      if(count > 1) return { status: "multi" };
+    }
+    return { status: "none" };
+  }
+
+  // Suggestions for the dropdown (prefix matches first)
+  function searchFoods(typed, limit){
+    var q = typed.toLowerCase(), prefix = [], inside = [], total = 0;
+    for(var i = 0; i < NAMES.length; i++){
+      var n = NAMES[i], pos = n.toLowerCase().indexOf(q);
+      if(pos === 0){ total++; if(prefix.length < limit) prefix.push(n); }
+      else if(pos > 0){ total++; if(prefix.length + inside.length < limit) inside.push(n); }
+    }
+    return { items: prefix.concat(inside).slice(0, limit), total: total };
+  }
+
+  /* ---------- state ---------- */
+  var lastFood = null;      // canonical name of the recognised food
+  var prevKnown = null;     // last recognised food (so typos don't reset the quantity)
+  var manualCarbs = false;  // user typed the carbs themselves
+
+  var HINT_NONE = 'Not in the list — that’s fine. Enter the <b>total carbohydrate in grams</b> for this portion manually in the box below.';
+  var HINT_MULTI = 'Several foods match what you typed — pick one from the list, or enter the <b>total carbohydrate in grams</b> manually below.';
+
+  function fillUnits(foodObj){
+    unit.innerHTML = "";
+    var keys = Object.keys(foodObj);
+    for(var k = 0; k < keys.length; k++){
+      var o = document.createElement("option");
+      o.value = keys[k];
+      o.textContent = keys[k];
+      unit.appendChild(o);
+    }
+    unit.value = keys[0];   // make the selection explicit
+    unit.disabled = false;
+    qty.disabled = false;
+  }
+
+  function onFoodInput(commit){
+    var r = resolveFood(food.value);
+    foodState = r.status;
+
+    if(r.status === "empty"){
+      lastFood = null; lastUnits = null; prevKnown = null;
+      manualCarbs = false;
+      customHint.classList.remove("show");
+      perUnitChip.textContent = "Pick a food first";
+      recalc();
+      return;
+    }
+
+    if(r.status === "match"){
+      var units = unitsOf(r.name);
+      customHint.classList.remove("show");
+      if(r.name !== prevKnown){
+        prevKnown = r.name;
+        fillUnits(units);
+        qty.value = (unit.value === "g" || unit.value === "ml") ? 100 : 1;
+      }
+      lastFood = r.name;
+      lastUnits = units;
+      manualCarbs = false;
+      if(commit && food.value !== r.name) food.value = r.name; // tidy the box on blur/enter
+      recalc();
+      return;
+    }
+
+    // none (unknown food) or multi (several matches while typing)
+    if(!manualCarbs){ carbs.value = ""; } // drop stale auto carbs — never show a wrong value
+    manualCarbs = true;
+    lastFood = null;
+    lastUnits = null;
+    if(r.status === "multi"){
+      perUnitChip.textContent = "Keep typing…";
+      if(commit){
+        customHint.innerHTML = HINT_MULTI;
+        customHint.classList.add("show");
+      } else {
+        customHint.classList.remove("show");
+      }
+    } else {
+      perUnitChip.textContent = "Custom food";
+      customHint.innerHTML = HINT_NONE;
+      customHint.classList.add("show");
+    }
+    recalc();
+  }
+
+  /* ---------- persistence ---------- */
+  function save(){
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        icr: icr.value, rounding: rounding.value, corrOn: corrOn.checked,
+        bg: bg.value, target: target.value, isf: isf.value
+      }));
+    }catch(e){ /* file:// or private mode — ignore */ }
+  }
+  function restore(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      if(!raw) return;
+      var s = JSON.parse(raw);
+      if(s.icr != null) icr.value = s.icr;
+      if(s.rounding) rounding.value = s.rounding;
+      corrOn.checked = !!s.corrOn;
+      if(s.bg != null) bg.value = s.bg;
+      if(s.target != null) target.value = s.target;
+      if(s.isf != null) isf.value = s.isf;
+    }catch(e){ /* ignore */ }
+  }
+
+  /* ---------- main calculation ---------- */
+  function recalc(){
+    var step = parseFloat(rounding.value) || 0.5;
+    var obj = lastUnits;
+    var per = 0;
+
+    if(obj){
+      per = obj[unit.value];
+      if(per == null) per = 0;
+      perUnitChip.textContent = (unit.value === "g" || unit.value === "ml")
+        ? fmtNum(per, 3) + " g carbs per 1 " + unit.value
+        : fmtNum(per, 2) + " g carbs per " + unit.value;
+    }
+
+    var q = parseFloat(qty.value);
+    if(isNaN(q)) q = 0;
+
+    var totalCarbs;
+    if(manualCarbs){
+      totalCarbs = parseNum(carbs);
+      if(isNaN(totalCarbs)) totalCarbs = 0;
+    } else {
+      totalCarbs = Math.round(per * q * 10) / 10;
+      carbs.value = totalCarbs > 0 ? String(fmtNum(totalCarbs, 1)) : "";
+    }
+    totalChip.textContent = "Total carbs: " + (totalCarbs > 0 ? fmtNum(totalCarbs, 1) + " g" : "—");
+
+    var r = parseNum(icr);
+    var icrOK = !isNaN(r) && r > 0;
+
+    var mealRaw = icrOK ? totalCarbs / r : NaN;
+    var mealDose = icrOK ? roundTo(mealRaw, step) : NaN;
+
+    /* correction */
+    var corrOnNow = corrOn.checked;
+    var corrRaw = 0, corrDose = 0, corrOK = true, belowTarget = false;
+    if(corrOnNow){
+      var b = parseNum(bg), t = parseNum(target), s = parseNum(isf);
+      if(isNaN(b) || isNaN(t) || isNaN(s) || s <= 0){
+        corrOK = false;
+      } else if(b < t){
+        belowTarget = true;
+      } else {
+        corrRaw = (b - t) / s;
+        if(corrRaw < 0) corrRaw = 0;
+        corrDose = roundTo(corrRaw, step);
+      }
+    }
+
+    var totalRaw = icrOK ? mealRaw + (corrOnNow && corrOK && !belowTarget ? corrRaw : 0) : NaN;
+    var totalDose = icrOK ? roundTo(totalRaw, step) : NaN;
+
+    /* ---- render ---- */
+    bCarbs.textContent = totalCarbs > 0 ? fmtNum(totalCarbs, 1) + " g" : "—";
+    bIcr.textContent = icrOK ? "1 : " + fmtNum(r, 2) : "—";
+
+    if(corrOnNow){
+      rowCorr.style.display = "";
+      bCorrLabel.textContent = "Correction";
+      if(!corrOK){
+        bCorr.textContent = "fill in BG, target & ISF";
+      } else if(belowTarget){
+        bCorr.textContent = "not applied (BG below target)";
+      } else {
+        bCorr.textContent = trim2(corrDose) + " units";
+      }
+    } else {
+      rowCorr.style.display = "none";
+    }
+
+    belowNote.classList.toggle("show", !!(corrOnNow && corrOK && belowTarget));
+
+    if(!icrOK){
+      doseBig.classList.add("empty");
+      doseValue.textContent = "—";
+      bMeal.textContent = "—";
+      bTotal.textContent = "—";
+      formula.textContent = "Enter the insulin-to-carb ratio (grams covered by 1 unit) to calculate.";
+      statusMsg.textContent = "Missing: carb-to-insulin ratio.";
+      return;
+    }
+
+    doseBig.classList.remove("empty");
+    doseValue.textContent = fmtNum(totalDose, step >= 1 ? 0 : 1);
+    bMeal.textContent = trim2(mealDose) + " units";
+    bTotal.textContent = fmtNum(totalDose, step >= 1 ? 0 : 1) + " units";
+
+    var lines = [];
+    lines.push(trim2(totalCarbs) + " g ÷ " + fmtNum(r, 2) + " = " + trim2(mealRaw) +
+               " → meal dose " + fmtNum(mealDose, step >= 1 ? 0 : 1) + " u");
+    if(corrOnNow && corrOK && !belowTarget){
+      lines.push("(" + trim2(parseNum(bg)) + " − " + trim2(parseNum(target)) + ") ÷ " +
+                 trim2(parseNum(isf)) + " = " + trim2(corrRaw) +
+                 " → correction " + fmtNum(corrDose, step >= 1 ? 0 : 1) + " u");
+    }
+    lines.push("rounded to " + fmtNum(step, 1) + " unit" + (step === 1 ? "" : "s") +
+               " → total " + fmtNum(totalDose, step >= 1 ? 0 : 1) + " u");
+    formula.textContent = lines.join("\n");
+
+    if(foodState === "multi"){
+      statusMsg.textContent = "Several foods match — pick one from the list.";
+    } else if(totalCarbs <= 0 && !manualCarbs){
+      statusMsg.textContent = "Choose a food and quantity.";
+    } else if(manualCarbs && totalCarbs <= 0){
+      statusMsg.textContent = "Enter the total carbs for this portion.";
+    } else {
+      statusMsg.textContent = lastFood
+        ? "Estimated mealtime insulin from “" + lastFood + "”"
+        : "Estimated mealtime insulin";
+    }
+  }
+
+  /* ---------- suggestion dropdown ---------- */
+  var suggestActive = -1;
+
+  function hideSuggest(){
+    suggest.hidden = true;
+    if(food.setAttribute) food.setAttribute("aria-expanded", "false");
+  }
+
+  function escText(s){
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function highlight(name, q){
+    var i = name.toLowerCase().indexOf(q.toLowerCase());
+    if(i < 0) return escText(name);
+    return escText(name.slice(0, i)) + "<b>" + escText(name.slice(i, i + q.length)) + "</b>" + escText(name.slice(i + q.length));
+  }
+
+  function carbTag(name){
+    if(has(FOODS_DB, name)) return '<span class="g">' + fmtNum(FOODS_DB[name], 1) + " g/100g</span>";
+    return '<span class="g">typical units</span>';
+  }
+
+  function renderSuggest(){
+    var q = food.value.trim();
+    if(q.length < 1){ hideSuggest(); return; }
+    var res = searchFoods(q, 12);
+    if(!res.items.length){ hideSuggest(); return; }
+    var html = "";
+    for(var i = 0; i < res.items.length; i++){
+      var n = res.items[i];
+      html += '<div class="item" data-name="' + escText(n) + '" role="option">' +
+              highlight(n, q) + carbTag(n) + "</div>";
+    }
+    if(res.total > res.items.length){
+      html += '<div class="foot">' + (res.total - res.items.length) + " more matches — keep typing</div>";
+    }
+    suggest.innerHTML = html;
+    suggest.hidden = false;
+    if(food.setAttribute) food.setAttribute("aria-expanded", "true");
+    suggestActive = 0;
+    var first = suggest.querySelector ? suggest.querySelector(".item") : null;
+    if(first && first.classList) first.classList.add("active");
+  }
+
+  function pickSuggest(idx){
+    var items = suggest.querySelectorAll ? suggest.querySelectorAll(".item") : [];
+    if(idx < 0 || idx >= items.length) return;
+    food.value = items[idx].getAttribute("data-name");
+    hideSuggest();
+    onFoodInput(true);
+    if(food.focus) food.focus();
+  }
+
+  /* ---------- events ---------- */
+  food.addEventListener("input", function(){
+    onFoodInput(false);
+    renderSuggest();
+  });
+  food.addEventListener("change", function(){
+    onFoodInput(true);
+    hideSuggest();
+  });
+  food.addEventListener("focus", function(){ renderSuggest(); });
+  food.addEventListener("blur", function(){ setTimeout(hideSuggest, 150); });
+  food.addEventListener("keydown", function(e){
+    if(suggest.hidden) return;
+    var items = suggest.querySelectorAll ? suggest.querySelectorAll(".item") : [];
+    if(!items.length) return;
+    if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+      e.preventDefault();
+      var dir = e.key === "ArrowDown" ? 1 : -1;
+      suggestActive = (suggestActive + dir + items.length) % items.length;
+      for(var i = 0; i < items.length; i++){
+        if(items[i].classList) items[i].classList.toggle("active", i === suggestActive);
+      }
+      if(items[suggestActive].scrollIntoView) items[suggestActive].scrollIntoView({ block: "nearest" });
+    } else if(e.key === "Enter"){
+      e.preventDefault();
+      pickSuggest(suggestActive >= 0 ? suggestActive : 0);
+    } else if(e.key === "Escape"){
+      hideSuggest();
+    }
+  });
+
+  suggest.addEventListener("mousedown", function(e){
+    var el = e.target && e.target.closest ? e.target.closest(".item") : null;
+    if(!el) return;
+    e.preventDefault(); // keep focus in the input
+    var items = suggest.querySelectorAll ? Array.prototype.slice.call(suggest.querySelectorAll(".item")) : [];
+    pickSuggest(items.indexOf(el));
+  });
+
+  document.addEventListener("mousedown", function(e){
+    if(suggest.hidden) return;
+    var w = e.target && e.target.closest ? e.target.closest(".search-wrap") : null;
+    if(!w) hideSuggest();
+  });
+
+  unit.addEventListener("change", function(){
+    if(lastFood){
+      manualCarbs = false;
+      qty.value = (unit.value === "g" || unit.value === "ml") ? 100 : 1;
+    }
+    recalc();
+  });
+
+  qty.addEventListener("input", function(){
+    // For a known food, the quantity drives the carbs (manual override is cleared).
+    // For a custom food, the typed carbs are kept.
+    if(lastFood) manualCarbs = false;
+    recalc();
+  });
+
+  carbs.addEventListener("input", function(){
+    manualCarbs = true;
+    recalc();
+  });
+
+  [icr, rounding, bg, target, isf].forEach(function(el){
+    el.addEventListener("input", function(){ save(); recalc(); });
+    el.addEventListener("change", function(){ save(); recalc(); });
+  });
+
+  corrOn.addEventListener("change", function(){
+    corrBody.classList.toggle("off", !corrOn.checked);
+    save(); recalc();
+  });
+
+  $("resetBtn").addEventListener("click", function(){
+    food.value = "";
+    lastFood = null;
+    lastUnits = null;
+    prevKnown = null;
+    foodState = "empty";
+    manualCarbs = false;
+    hideSuggest();
+    customHint.classList.remove("show");
+    unit.innerHTML = "";
+    var ph = document.createElement("option");
+    ph.value = "";
+    ph.textContent = "—";
+    unit.appendChild(ph);
+    unit.disabled = true;
+    qty.value = 1;
+    qty.disabled = true;
+    carbs.value = "";
+    icr.value = "";
+    rounding.value = "0.5";
+    corrOn.checked = false;
+    corrBody.classList.add("off");
+    bg.value = ""; target.value = ""; isf.value = "";
+    perUnitChip.textContent = "Pick a food first";
+    totalChip.textContent = "Total carbs: —";
+    try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+    recalc();
+    food.focus();
+  });
+
+  /* ---------- init ---------- */
+  restore();
+  corrBody.classList.toggle("off", !corrOn.checked);
+  recalc();
+})();
+</script>
+</body>
+</html>
